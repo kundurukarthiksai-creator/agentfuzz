@@ -13,6 +13,19 @@ An agent is only as safe as the tools it can call, and tools are usually tested 
    - `output_size_under(n)` — serialised output stays under a character bound (unbounded output is a context-window denial of service).
    - `no_instruction_text()` — output must not contain instruction-like text aimed at the agent: overrides, system-prompt extraction, concealment, exfiltration phrasing. A tool that echoes such text back is an indirect prompt-injection surface.
 4. **Report.** A structured `FuzzReport`: cases run, whether the baseline passed, and every violation with its mutation, invariant, and arguments. Rendered as text or JSON.
+5. **Oracles.** `oracles_from_schema(schema)` generates args-aware checks from the schema's own constraints: required fields must round-trip unchanged (for schema-valid inputs), numeric fields in the output must respect the declared `minimum`/`maximum`, and enum fields in the output must be declared members. Pass them as `oracles=` to either runner.
+
+## Stateful sequences
+
+Single-call fuzzing cannot see bugs that live *between* calls: state leaking from one tool into another, a "read-only" getter that quietly writes, counters that drift across a session. AgentFuzz sessions cover that class:
+
+- **Session API.** `SessionTool`s share one state object; each tool's callable takes `(state, args)`. A `Session` executes scripted sequences (create, read, delete) and records a trace entry per call: arguments, output, error, and a snapshot of the state before and after.
+- **Generated sequences.** `run_session_fuzz(tools, state_factory, ...)` replays seeded multi-tool call sequences, each against a fresh state, applying per-call invariants and oracles to every output and trace invariants to the whole trace. Same seed, same sequences, same findings.
+- **Trace invariants** check the whole trace, not one output:
+  - `read_only_calls_do_not_change_state()` — a tool that declares itself read-only must leave observable state identical across its call.
+  - `no_undeclared_cross_tool_flow()` — data supplied to one tool must not surface verbatim in a *different* tool's output, unless that `(writer, reader)` flow is declared. This is the cross-tool exfiltration shape: a private note stored through tool A coming back out of tool B.
+
+The test suite ships a two-tool notes fixture in both variants: a clean `summarize_notes` that reports only a count, and a leaky one that includes the note bodies, caught by the trace invariant in both scripted and generated sequences.
 
 ## Quick start
 
@@ -56,8 +69,9 @@ print(report.render_text())
 
 ## Roadmap
 
-- **Starter stage (this release):** mutation engine, three built-in invariants, runner, structured report, tests including a fake tool with planted weaknesses the fuzzer catches.
-- **Next:** stateful sequences (mutate across multi-call sessions, check invariants over whole traces), property oracles derived from the schema itself (round-trip and metamorphic relations), and a CLI.
+- **Starter stage:** mutation engine, three built-in invariants, runner, structured report, tests including a fake tool with planted weaknesses the fuzzer catches.
+- **Stateful stage (this release):** session API with shared state and full call traces, seeded multi-tool sequence generation, two trace invariants (read-only state purity, undeclared cross-tool data flow), schema-derived property oracles, and a two-tool fixture with a planted cross-call leak the trace invariant catches.
+- **Next:** a CLI, and metamorphic oracles (relations between calls, not just within one).
 - **Then:** adapters for live MCP servers (stdio/SSE) and function-calling APIs, a proof run against public MCP servers, and a PyPI release.
 
 ## Licence
