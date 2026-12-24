@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "agentfuzz"
-version = "0.1.0"
+version = "0.2.0"
 description = "Property-based fuzzing for tool-calling agents: adversarial argument mutations and invariant checks for MCP and function-calling tools."
 readme = "README.md"
 requires-python = ">=3.11"
