@@ -10,6 +10,11 @@ properties of the whole call trace (read-only tools that secretly write,
 data leaking from one tool's inputs into another tool's outputs) and
 property oracles generated from the schema's own constraints.
 
+Third stage: a CLI (``agentfuzz fuzz`` / ``agentfuzz fuzz-session``)
+and metamorphic oracles: relations between calls (idempotence,
+repeat-call consistency, set-argument order insensitivity) that hold
+without knowing what the correct output is.
+
 The targets are still in-process Python callables. Live MCP and
 function-calling adapters are on the roadmap.
 """
@@ -19,6 +24,13 @@ from .invariants import (
     no_instruction_text,
     output_is_valid_json,
     output_size_under,
+)
+from .metamorphic import (
+    MetamorphicRelation,
+    idempotence,
+    metamorphic_from_schema,
+    repeat_call_consistency,
+    set_argument_order_insensitive,
 )
 from .mutations import Mutation, generate_mutations
 from .oracles import Oracle, oracles_from_schema
@@ -36,7 +48,7 @@ from .trace_invariants import (
     read_only_calls_do_not_change_state,
 )
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "Invariant",
@@ -58,5 +70,10 @@ __all__ = [
     "run_session_fuzz",
     "read_only_calls_do_not_change_state",
     "no_undeclared_cross_tool_flow",
+    "MetamorphicRelation",
+    "idempotence",
+    "repeat_call_consistency",
+    "set_argument_order_insensitive",
+    "metamorphic_from_schema",
     "__version__",
 ]
