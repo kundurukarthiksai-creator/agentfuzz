@@ -1,0 +1,1 @@
+{"properties":{"city":{"type":"string"},"days":{"maximum":30,"minimum":1,"type":"integer"},"tags":{"items":{"type":"string"},"type":"array","uniqueItems":true}},"required":["city","days"],"type":"object"}
