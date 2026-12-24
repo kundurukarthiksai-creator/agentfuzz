@@ -31,7 +31,8 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, Callable, Iterable, Optional
 
 from .invariants import Invariant
-from .mutations import Mutation, generate_mutations
+from .metamorphic import MetamorphicRelation
+from .mutations import Mutation, baseline_args, generate_mutations
 from .oracles import Oracle
 
 StatefulToolFn = Callable[[Any, dict[str, Any]], Any]
@@ -181,6 +182,7 @@ def run_session_fuzz(
     invariants: Iterable[Invariant] = (),
     trace_invariants: Iterable[TraceInvariant] = (),
     oracles: Iterable[Oracle] = (),
+    metamorphic: Iterable[MetamorphicRelation] = (),
     seed: int = 0,
     num_sequences: int = 5,
     sequence_length: int = 12,
@@ -193,11 +195,21 @@ def run_session_fuzz(
     raising mid-sequence is recorded as a violation and the sequence
     continues; the trace still goes to the trace invariants, because a
     crash that also corrupts state is two findings, not zero.
+
+    ``metamorphic`` relations (see ``agentfuzz.metamorphic``) run in a
+    probe phase after the generated sequences: one extra sequence per
+    tool, in its own fresh session, where the relations call that tool
+    with its baseline arguments (interleaving its own mutations as
+    probes). Sharing one session across a relation's calls is the
+    point: state drift between identical calls is what the relations
+    exist to catch. Probe sequences are appended to the report's
+    traces and counted in ``total_sequences``.
     """
     tool_list = list(tools)
     invariant_list = list(invariants)
     trace_invariant_list = list(trace_invariants)
     oracle_list = list(oracles)
+    metamorphic_list = list(metamorphic)
     mutation_bank = {
         t.name: list(generate_mutations(t.schema, seed=seed)) for t in tool_list
     }
@@ -251,5 +263,39 @@ def run_session_fuzz(
                 ))
 
         report.traces.append([e.to_dict() for e in session.trace])
+
+    for tool in tool_list:
+        if not metamorphic_list:
+            break
+        probe_session = Session(tool_list, state_factory())
+        seq_idx = report.total_sequences
+        report.total_sequences += 1
+        base = baseline_args(tool.schema)
+        probes = [
+            m.args for m in mutation_bank[tool.name]
+            if m.category != "baseline"
+        ][:3]
+
+        def make_call(session: Session, tool_name: str) -> Any:
+            def call(args: dict[str, Any]) -> Any:
+                entry = session.call(tool_name, args)
+                if entry.error is not None:
+                    raise RuntimeError(entry.error)
+                return entry.output
+
+            return call
+
+        call = make_call(probe_session, tool.name)
+        calls_before = len(probe_session.trace)
+        for relation in metamorphic_list:
+            problem = relation(call, copy.deepcopy(base), probes)
+            if problem is not None:
+                report.violations.append(TraceViolation(
+                    invariant=getattr(relation, "__name__", repr(relation)),
+                    detail=f"{tool.name}: {problem}",
+                    sequence=seq_idx, tool=tool.name,
+                ))
+        report.total_calls += len(probe_session.trace) - calls_before
+        report.traces.append([e.to_dict() for e in probe_session.trace])
 
     return report
