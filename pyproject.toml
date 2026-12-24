@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "agentfuzz"
-version = "0.2.0"
+version = "0.3.0"
 description = "Property-based fuzzing for tool-calling agents: adversarial argument mutations and invariant checks for MCP and function-calling tools."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -26,6 +26,9 @@ classifiers = [
 # Starter stage keeps the core standard-library only on purpose: the mutation
 # engine, invariant checks and runner need nothing beyond the stdlib.
 dependencies = []
+
+[project.scripts]
+agentfuzz = "agentfuzz.cli:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
