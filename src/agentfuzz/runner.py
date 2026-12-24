@@ -12,12 +12,14 @@ replayed by hand.
 
 from __future__ import annotations
 
+import copy
 import json
 from dataclasses import asdict, dataclass, field
 from typing import Any, Callable, Iterable, Optional
 
 from .invariants import Invariant
-from .mutations import generate_mutations
+from .metamorphic import MetamorphicRelation
+from .mutations import baseline_args, generate_mutations
 from .oracles import Oracle
 
 ToolFn = Callable[[dict[str, Any]], Any]
@@ -83,6 +85,7 @@ def run_fuzz(
     seed: int = 0,
     max_cases: int | None = None,
     oracles: Iterable[Oracle] = (),
+    metamorphic: Iterable[MetamorphicRelation] = (),
 ) -> FuzzReport:
     """Fuzz ``tool`` with mutations generated from ``schema``.
 
@@ -94,9 +97,18 @@ def run_fuzz(
     ``oracles`` are args-aware checks (see ``agentfuzz.oracles``): each
     receives the exact argument dict and the output, for contract
     properties a plain output-only invariant cannot express.
+
+    ``metamorphic`` relations (see ``agentfuzz.metamorphic``) run after
+    the mutation stream, against the baseline argument set, with a few
+    mutated argument sets as interleaving probes. They are opt-in
+    because they state properties of the tool (read-only, pure,
+    set-valued arguments) that only the tool's author can promise.
+    Their extra calls are not counted in ``total_cases``; a failed
+    relation is recorded as a violation with category ``metamorphic``.
     """
     invariant_list = list(invariants)
     oracle_list = list(oracles)
+    metamorphic_list = list(metamorphic)
     report = FuzzReport()
 
     for mutation in generate_mutations(schema, seed=seed):
@@ -134,5 +146,27 @@ def run_fuzz(
                     invariant=getattr(oracle, "__name__", repr(oracle)),
                     detail=problem,
                     args=mutation.args,
+                ))
+
+    if metamorphic_list:
+        base = baseline_args(schema)
+        probes = [
+            m.args
+            for m in generate_mutations(schema, seed=seed)
+            if m.category != "baseline"
+        ][:3]
+
+        def call(args: dict[str, Any]) -> Any:
+            return tool(copy.deepcopy(args))
+
+        for relation in metamorphic_list:
+            problem = relation(call, copy.deepcopy(base), probes)
+            if problem is not None:
+                report.violations.append(Violation(
+                    mutation="metamorphic",
+                    category="metamorphic",
+                    invariant=getattr(relation, "__name__", repr(relation)),
+                    detail=problem,
+                    args=base,
                 ))
     return report
