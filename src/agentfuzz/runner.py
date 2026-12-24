@@ -18,6 +18,7 @@ from typing import Any, Callable, Iterable, Optional
 
 from .invariants import Invariant
 from .mutations import generate_mutations
+from .oracles import Oracle
 
 ToolFn = Callable[[dict[str, Any]], Any]
 
@@ -81,6 +82,7 @@ def run_fuzz(
     invariants: Iterable[Invariant],
     seed: int = 0,
     max_cases: int | None = None,
+    oracles: Iterable[Oracle] = (),
 ) -> FuzzReport:
     """Fuzz ``tool`` with mutations generated from ``schema``.
 
@@ -88,8 +90,13 @@ def run_fuzz(
     report says so (``baseline_ok`` False) and the run continues, because a
     tool that is broken on valid input is exactly what fuzzing exists to
     surface.
+
+    ``oracles`` are args-aware checks (see ``agentfuzz.oracles``): each
+    receives the exact argument dict and the output, for contract
+    properties a plain output-only invariant cannot express.
     """
     invariant_list = list(invariants)
+    oracle_list = list(oracles)
     report = FuzzReport()
 
     for mutation in generate_mutations(schema, seed=seed):
@@ -116,6 +123,15 @@ def run_fuzz(
                 report.violations.append(Violation(
                     mutation=mutation.name, category=mutation.category,
                     invariant=getattr(invariant, "__name__", repr(invariant)),
+                    detail=problem,
+                    args=mutation.args,
+                ))
+        for oracle in oracle_list:
+            problem = oracle(mutation.args, output)
+            if problem is not None:
+                report.violations.append(Violation(
+                    mutation=mutation.name, category=mutation.category,
+                    invariant=getattr(oracle, "__name__", repr(oracle)),
                     detail=problem,
                     args=mutation.args,
                 ))
