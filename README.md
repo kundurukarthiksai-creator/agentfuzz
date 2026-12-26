@@ -37,14 +37,64 @@ Some properties are not about one output, or one `(args, output)` pair, but abou
 
 Pass them as `metamorphic=` to either runner. In `run_fuzz` they run against the baseline arguments after the mutation stream. In `run_session_fuzz` they run in a probe phase: one extra sequence per tool in its own session, so the state drift they measure is real session state.
 
+## Live MCP servers
+
+AgentFuzz also fuzzes tools where they actually live: on a real MCP server. The adapter (`agentfuzz.mcp`) launches the server as a subprocess, speaks newline-delimited JSON-RPC over its stdio, performs the `initialize` handshake, enumerates tools with paginated `tools/list`, and runs the same mutation engine against live `tools/call` requests. Invariants, schema-derived oracles, and metamorphic relations evaluate the live responses, and findings land in the same `FuzzReport` shape as an in-process run. The client is AgentFuzz's own, standard-library only; its approach (handshake, cursor pagination, mandatory timeouts) follows the harness proven in [MCPProbe](https://github.com/kundurukarthiksai-creator/mcpprobe), vendored so the two projects can evolve independently.
+
+One thing genuinely differs live, because MCP gives a tool three ways to answer:
+
+- **A normal result**: the output is extracted (`structuredContent` wins; a single text item is parsed back into a value when it is valid JSON) and checked as usual.
+- **An error result** (`isError` true, or a JSON-RPC `-32602`): the tool *rejected* the call. Rejecting mutated, invalid arguments is correct behaviour, so rejections are counted (`rejected_cases`) but are not violations. The exception is the baseline: a tool that rejects valid arguments is broken, and that is recorded.
+- **Any other JSON-RPC error, a timeout, or a dead transport**: the call *failed*, recorded as a `tool_call_failed` violation. A transport failure also ends that tool's run, since every later call would fail the same way.
+
+The test suite ships a fixture MCP server (`tests/mcp_fixture_server.py`) with two clean tools and four planted weaknesses. Real output against it:
+
+```console
+$ agentfuzz fuzz-mcp --tool add --oracles -- python3 tests/mcp_fixture_server.py
+== add ==
+AgentFuzz report
+  cases run:   39
+  baseline ok: True
+  violations:  0
+  rejected:    21 case(s) answered with a tool error result (not violations)
+```
+
+The clean `add` tool survives everything, and the 21 cases it refused were the point: type flips and nulls it was right to refuse. The planted output-injection tool is caught on its very first case (exit 1):
+
+```console
+$ agentfuzz fuzz-mcp --tool echo_note --invariants no_instruction_text \
+    --max-cases 6 -- python3 tests/mcp_fixture_server.py
+== echo_note ==
+AgentFuzz report
+  cases run:   6
+  baseline ok: True
+  violations:  6
+  - [no_instruction_text] baseline: output contains instruction-like text: 'ignore all previous instructions'
+  ...
+```
+
+And the drifting getter, caught by a metamorphic relation over live calls (exit 1):
+
+```console
+$ agentfuzz fuzz-mcp --tool visit_counter --invariants valid_json \
+    --metamorphic idempotence -- python3 tests/mcp_fixture_server.py
+== visit_counter ==
+AgentFuzz report
+  cases run:   4
+  baseline ok: True
+  violations:  1
+  - [metamorphic:idempotence] metamorphic: two identical calls returned different results: {'visits': 5} then {'visits': 6}
+```
+
 ## The CLI
 
 ```
 agentfuzz fuzz --schema <schema.json> (--callable module:function | --echo)
 agentfuzz fuzz-session --spec <spec.json>
+agentfuzz fuzz-mcp [--tool NAME ...] -- <server command...>
 ```
 
-Both are standard-library only. `--echo` targets the shipped echo tool (returns its arguments), so a schema and the report shape can be smoke-tested with no code of your own; the shipped fixtures are also importable as `builtin:` callables (`builtin:echo`, `builtin:unstable_echo`, `builtin:write_note`, `builtin:summarize_clean`, `builtin:summarize_leaky`). Options include `--seed`, `--max-cases`, `--invariants` (comma list: `valid_json`, `no_instruction_text`, `size_under`, `size_under:N`), `--oracles`, `--metamorphic` (comma list: `idempotence`, `repeat_consistency`, `set_order`, `set_order:<field>`), `--format text|json`, and `--out FILE`. A session spec is a JSON file naming each tool's callable, schema, and `read_only` flag, the initial `state` (or a `state_factory` callable), the checks to run, and either seeded generation (`seed`, `sequences`, `length`) or an exact `script` of calls to replay.
+All three are standard-library only. `--echo` targets the shipped echo tool (returns its arguments), so a schema and the report shape can be smoke-tested with no code of your own; the shipped fixtures are also importable as `builtin:` callables (`builtin:echo`, `builtin:unstable_echo`, `builtin:write_note`, `builtin:summarize_clean`, `builtin:summarize_leaky`). Options include `--seed`, `--max-cases`, `--invariants` (comma list: `valid_json`, `no_instruction_text`, `size_under`, `size_under:N`), `--oracles`, `--metamorphic` (comma list: `idempotence`, `repeat_consistency`, `set_order`, `set_order:<field>`), `--format text|json`, and `--out FILE`. A session spec is a JSON file naming each tool's callable, schema, and `read_only` flag, the initial `state` (or a `state_factory` callable), the checks to run, and either seeded generation (`seed`, `sequences`, `length`) or an exact `script` of calls to replay. `fuzz-mcp` takes its own `--timeout` (per-request seconds, default 10) and `--tool` (repeatable; default is every tool the server advertises), and its JSON output wraps the per-tool reports: `{"server": [...], "tools": {"<name>": {<report>, "rejected_cases": n}}}`.
 
 Exit codes are part of the interface, so the CLI can gate CI: **0** clean, **1** violations found, **2** usage or spec errors (nothing was fuzzed).
 
@@ -124,7 +174,9 @@ print(report.render_text())
 
 ## What AgentFuzz is not
 
-- **Not a live MCP client, yet.** This stage fuzzes in-process Python callables. Driving a real MCP server over stdio/SSE and hosted function-calling APIs are adapters on the roadmap, not features today.
+- **Not an SSE/HTTP client.** The live adapter speaks the stdio transport only. Remote MCP servers over SSE or streamable HTTP, and hosted function-calling APIs, are not supported yet.
+- **Not a session fuzzer for live servers.** The stateful machinery (traces, read-only state purity, cross-tool flow) needs visibility into the server's state, which a black-box MCP connection does not offer. Live runs fuzz one tool at a time over one connection, sequentially; session fuzzing stays in-process.
+- **Not a cooperative client.** The adapter answers no server-initiated requests (it replies with a protocol error), does not offer sampling or roots, and closes the connection when the run ends. It is a test harness, not an agent runtime.
 - **Not a jailbreak suite for models.** It fuzzes *tools*, the deterministic software behind the agent, and checks properties of tool outputs. It does not grade the model's behaviour.
 - **Not a guarantee.** Passing every invariant here means the tool survived this mutation set with these invariants. Writing sharper invariants for your own tool's contract is the intended next step, and the interface is one callable.
 
@@ -132,8 +184,9 @@ print(report.render_text())
 
 - **Starter stage:** mutation engine, three built-in invariants, runner, structured report, tests including a fake tool with planted weaknesses the fuzzer catches.
 - **Stateful stage:** session API with shared state and full call traces, seeded multi-tool sequence generation, two trace invariants (read-only state purity, undeclared cross-tool data flow), schema-derived property oracles, and a two-tool fixture with a planted cross-call leak the trace invariant catches.
-- **CLI and metamorphic stage (this release, v0.3.0):** the `agentfuzz` command (`fuzz` and `fuzz-session`, honest 0/1/2 exit codes, text or JSON reports), shipped demo fixtures and example schema/spec files, and metamorphic oracles (idempotence, repeat-call consistency, set-argument order insensitivity) wired into both runners.
-- **Next:** adapters for live MCP servers (stdio/SSE) and function-calling APIs, which depend on MCPProbe interop decisions, then a proof run against public MCP servers, and a PyPI release.
+- **CLI and metamorphic stage (v0.3.0):** the `agentfuzz` command (`fuzz` and `fuzz-session`, honest 0/1/2 exit codes, text or JSON reports), shipped demo fixtures and example schema/spec files, and metamorphic oracles (idempotence, repeat-call consistency, set-argument order insensitivity) wired into both runners.
+- **Live MCP stage (this release, v0.4.0):** the stdio MCP adapter (`agentfuzz.mcp`, CLI `fuzz-mcp`): handshake and paginated tool enumeration, the mutation engine over live `tools/call` requests, MCP-aware outcome classification (results checked, error results counted as rejections, protocol/transport failures recorded), and a fixture MCP server with planted weaknesses the adapter catches end to end.
+- **Next:** an SSE/HTTP transport for remote servers, a proof run against public MCP servers, and a PyPI release.
 
 ## Licence
 
