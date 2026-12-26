@@ -1,6 +1,6 @@
 """The ``agentfuzz`` command line.
 
-Two subcommands:
+Three subcommands:
 
 - ``agentfuzz fuzz``: single-tool fuzzing. Give it a JSON Schema file
   and a target: ``--callable module:function`` for your own in-process
@@ -10,6 +10,11 @@ Two subcommands:
   describing the tools, the initial state, and which checks to run,
   either as seeded generated sequences or as an exact ``script`` of
   calls to replay.
+- ``agentfuzz fuzz-mcp``: live fuzzing of a real MCP server over
+  stdio. Everything after ``--`` is the server command; the adapter
+  connects, enumerates the server's tools and schemas, and fuzzes
+  each selected tool (``--tool`` to pick, repeatable) with the same
+  checks and report shape as ``fuzz``.
 
 Exit codes are part of the interface, so the CLI can gate CI:
 
@@ -50,6 +55,7 @@ from .metamorphic import (
     repeat_call_consistency,
     set_argument_order_insensitive,
 )
+from .mcp import MCPError, fuzz_mcp_server
 from .oracles import oracles_from_schema
 from .runner import run_fuzz
 from .session import (
@@ -232,6 +238,101 @@ def _session_tools(spec: dict[str, Any]) -> list[SessionTool]:
     return tools
 
 
+def _parse_mcp_metamorphic(
+    text: Optional[str],
+) -> tuple[list[MetamorphicRelation], bool]:
+    """Parse ``--metamorphic`` for fuzz-mcp.
+
+    Named relations apply to every selected tool; ``set_order``
+    without a field cannot be derived up front (each tool has its own
+    schema), so it comes back as a derive flag for the adapter.
+    """
+    relations: list[MetamorphicRelation] = []
+    derive = False
+    if not text:
+        return relations, derive
+    for name in (n.strip() for n in text.split(",")):
+        if not name:
+            continue
+        if name == "idempotence":
+            relations.append(idempotence())
+        elif name == "repeat_consistency":
+            relations.append(repeat_call_consistency())
+        elif name == "set_order":
+            derive = True
+        elif name.startswith("set_order:"):
+            relations.append(
+                set_argument_order_insensitive(name.split(":", 1)[1])
+            )
+        else:
+            raise SpecError(
+                f"unknown metamorphic relation {name!r}; choose from "
+                "idempotence, repeat_consistency, set_order, "
+                "set_order:<field>"
+            )
+    return relations, derive
+
+
+def _cmd_fuzz_mcp(args: argparse.Namespace) -> int:
+    command = list(args.server)
+    if command and command[0] == "--":
+        command = command[1:]
+    if not command:
+        raise SpecError(
+            "fuzz-mcp needs a server command after --, "
+            "e.g. agentfuzz fuzz-mcp -- python3 server.py"
+        )
+    relations, derive = _parse_mcp_metamorphic(args.metamorphic)
+    try:
+        reports = fuzz_mcp_server(
+            command,
+            _parse_invariants(args.invariants),
+            seed=args.seed,
+            max_cases=args.max_cases,
+            timeout=args.timeout,
+            tool_names=args.tool,
+            use_oracles=args.oracles,
+            metamorphic=relations,
+            derive_metamorphic=derive,
+        )
+    except MCPError as exc:
+        raise SpecError(f"could not fuzz server: {exc}") from exc
+    if args.format == "json":
+        payload = {
+            "server": command,
+            "tools": {
+                name: {
+                    **report.to_dict(),
+                    "rejected_cases": getattr(report, "rejected_cases", 0),
+                }
+                for name, report in reports.items()
+            },
+        }
+        text = json.dumps(payload, indent=2, default=str)
+    else:
+        sections = []
+        for name, report in reports.items():
+            section = f"== {name} ==\n{report.render_text()}"
+            rejected = getattr(report, "rejected_cases", 0)
+            if rejected:
+                section += (
+                    f"\n  rejected:    {rejected} case(s) answered with "
+                    "a tool error result (not violations)"
+                )
+            sections.append(section)
+        text = "\n".join(sections)
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as fh:
+            fh.write(text + "\n")
+    else:
+        print(text)
+    return (
+        EXIT_CLEAN
+        if all(report.ok for report in reports.values())
+        else EXIT_VIOLATIONS
+    )
+
+
 def _cmd_fuzz_session(args: argparse.Namespace) -> int:
     spec = _load_json_file(args.spec, "session spec")
     if not isinstance(spec, dict):
@@ -364,6 +465,50 @@ def build_parser() -> argparse.ArgumentParser:
     p_session.add_argument("--format", choices=["text", "json"], default="text")
     p_session.add_argument("--out", default=None, help="write the report here")
     p_session.set_defaults(func=_cmd_fuzz_session)
+
+    p_mcp = sub.add_parser(
+        "fuzz-mcp", help="fuzz tools on a live MCP server over stdio"
+    )
+    p_mcp.add_argument(
+        "--tool",
+        action="append",
+        default=None,
+        help="tool name to fuzz (repeatable; default: every tool "
+        "the server advertises)",
+    )
+    p_mcp.add_argument("--seed", type=int, default=0)
+    p_mcp.add_argument("--max-cases", type=int, default=None)
+    p_mcp.add_argument(
+        "--timeout",
+        type=float,
+        default=10.0,
+        help="per-request timeout in seconds (default 10)",
+    )
+    p_mcp.add_argument(
+        "--invariants",
+        default=None,
+        help="comma list: valid_json, no_instruction_text, "
+        "size_under, size_under:N (default: all three)",
+    )
+    p_mcp.add_argument(
+        "--oracles",
+        action="store_true",
+        help="add oracles derived from each tool's advertised schema",
+    )
+    p_mcp.add_argument(
+        "--metamorphic",
+        default=None,
+        help="comma list: idempotence, repeat_consistency, set_order, "
+        "set_order:<field> (applied to every selected tool)",
+    )
+    p_mcp.add_argument("--format", choices=["text", "json"], default="text")
+    p_mcp.add_argument("--out", default=None, help="write the report here")
+    p_mcp.add_argument(
+        "server",
+        nargs=argparse.REMAINDER,
+        help="the server command, given after --",
+    )
+    p_mcp.set_defaults(func=_cmd_fuzz_mcp)
 
     return parser
 
