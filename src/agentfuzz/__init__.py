@@ -15,8 +15,12 @@ and metamorphic oracles: relations between calls (idempotence,
 repeat-call consistency, set-argument order insensitivity) that hold
 without knowing what the correct output is.
 
-The targets are still in-process Python callables. Live MCP and
-function-calling adapters are on the roadmap.
+Fourth stage: the live MCP adapter (``agentfuzz.mcp``, CLI
+``agentfuzz fuzz-mcp``). It launches a real MCP server over stdio,
+enumerates its tools and schemas, and runs the same mutation engine,
+invariants, oracles, and metamorphic relations against live tool
+calls, producing the same ``FuzzReport`` shape. Hosted
+function-calling APIs remain on the roadmap.
 """
 
 from .invariants import (
@@ -31,6 +35,14 @@ from .metamorphic import (
     metamorphic_from_schema,
     repeat_call_consistency,
     set_argument_order_insensitive,
+)
+from .mcp import (
+    MCPError,
+    MCPStdioClient,
+    ToolCallFailed,
+    ToolRejected,
+    fuzz_mcp_server,
+    fuzz_mcp_tool,
 )
 from .mutations import Mutation, generate_mutations
 from .oracles import Oracle, oracles_from_schema
@@ -48,7 +60,7 @@ from .trace_invariants import (
     read_only_calls_do_not_change_state,
 )
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 __all__ = [
     "Invariant",
@@ -75,5 +87,11 @@ __all__ = [
     "repeat_call_consistency",
     "set_argument_order_insensitive",
     "metamorphic_from_schema",
+    "MCPStdioClient",
+    "MCPError",
+    "ToolRejected",
+    "ToolCallFailed",
+    "fuzz_mcp_tool",
+    "fuzz_mcp_server",
     "__version__",
 ]
