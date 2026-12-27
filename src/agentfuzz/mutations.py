@@ -60,13 +60,52 @@ class Mutation:
     detail: str = field(default="")
 
 
+def _declared_types(prop: dict[str, Any]) -> list[str]:
+    """The schema's declared type(s) for a property, as a list.
+
+    JSON Schema allows ``type`` to be one string or a list of strings
+    (a union such as ``["boolean", "string"]``), and real servers use
+    both. Defaults to ``["string"]`` when the schema declares no type.
+    """
+    t = prop.get("type", "string")
+    if isinstance(t, list):
+        types = [x for x in t if isinstance(x, str)]
+        return types or ["string"]
+    return [t]
+
+
+def _primary_type(prop: dict[str, Any]) -> str:
+    """One representative declared type: the first non-"null" member of
+    a union, so values are built for a type the schema actually allows."""
+    for t in _declared_types(prop):
+        if t != "null":
+            return t
+    return "string"
+
+
+def _json_type_name(value: Any) -> str:
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, int):
+        return "integer"
+    if isinstance(value, float):
+        return "number"
+    if isinstance(value, str):
+        return "string"
+    if isinstance(value, list):
+        return "array"
+    if isinstance(value, dict):
+        return "object"
+    return "null"
+
+
 def _baseline_value(prop: dict[str, Any], rng: random.Random) -> Any:
     """One plausible valid value for a schema property."""
     if "enum" in prop and prop["enum"]:
         return prop["enum"][0]
     if "default" in prop:
         return prop["default"]
-    t = prop.get("type", "string")
+    t = _primary_type(prop)
     if t == "string":
         return "example"
     if t == "integer":
@@ -101,7 +140,7 @@ def baseline_args(schema: dict[str, Any]) -> dict[str, Any]:
 
 
 def _type_flip_values(prop: dict[str, Any]) -> list[Any]:
-    t = prop.get("type", "string")
+    t = _primary_type(prop)
     flips: list[Any] = []
     if t != "string":
         flips.append("not-a-number" if t in ("integer", "number") else "123")
@@ -115,7 +154,11 @@ def _type_flip_values(prop: dict[str, Any]) -> list[Any]:
         flips.append(["x"])
     if t != "object":
         flips.append({"nested": "value"})
-    return flips
+    # For a union type, a candidate whose JSON type the schema also
+    # allows is not a flip at all; drop those. For a single declared
+    # type this filter changes nothing.
+    declared = set(_declared_types(prop))
+    return [v for v in flips if _json_type_name(v) not in declared]
 
 
 def generate_mutations(
@@ -149,7 +192,7 @@ def generate_mutations(
 
     for fname in field_names:
         prop = props[fname]
-        t = prop.get("type", "string")
+        t = _primary_type(prop)
 
         for value in _type_flip_values(prop):
             yield from emit(Mutation(
