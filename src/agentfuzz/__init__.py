@@ -60,7 +60,7 @@ from .trace_invariants import (
     read_only_calls_do_not_change_state,
 )
 
-__version__ = "0.4.0"
+__version__ = "0.4.1"
 
 __all__ = [
     "Invariant",
