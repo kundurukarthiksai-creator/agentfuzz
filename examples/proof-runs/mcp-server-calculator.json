@@ -1,0 +1,30 @@
+{
+  "server": [
+    "/tmp/af-venv/bin/mcp-server-calculator"
+  ],
+  "tools": {
+    "calculate": {
+      "summary": {
+        "total_cases": 24,
+        "baseline_ok": false,
+        "violations": 1,
+        "by_invariant": {
+          "tool_error_result": 1
+        },
+        "ok": false
+      },
+      "violations": [
+        {
+          "mutation": "baseline",
+          "category": "baseline",
+          "invariant": "tool_error_result",
+          "detail": "tool rejected valid baseline arguments: 'Error executing tool calculate: Unknown identifier: example'",
+          "args": {
+            "expression": "example"
+          }
+        }
+      ],
+      "rejected_cases": 23
+    }
+  }
+}
