@@ -1,0 +1,47 @@
+{
+  "server": [
+    "npx",
+    "-y",
+    "@modelcontextprotocol/server-sequential-thinking"
+  ],
+  "tools": {
+    "sequentialthinking": {
+      "summary": {
+        "total_cases": 126,
+        "baseline_ok": true,
+        "violations": 2,
+        "by_invariant": {
+          "oracle:echo:totalThoughts": 2
+        },
+        "ok": false
+      },
+      "violations": [
+        {
+          "mutation": "boundary_number:thoughtNumber=2147483647",
+          "category": "boundary_number",
+          "invariant": "oracle:echo:totalThoughts",
+          "detail": "required field 'totalThoughts' echoed as 2147483647, not the supplied 1",
+          "args": {
+            "thought": "example",
+            "nextThoughtNeeded": true,
+            "thoughtNumber": 2147483647,
+            "totalThoughts": 1
+          }
+        },
+        {
+          "mutation": "boundary_number:thoughtNumber=2147483648",
+          "category": "boundary_number",
+          "invariant": "oracle:echo:totalThoughts",
+          "detail": "required field 'totalThoughts' echoed as 2147483648, not the supplied 1",
+          "args": {
+            "thought": "example",
+            "nextThoughtNeeded": true,
+            "thoughtNumber": 2147483648,
+            "totalThoughts": 1
+          }
+        }
+      ],
+      "rejected_cases": 80
+    }
+  }
+}
