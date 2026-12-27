@@ -86,6 +86,8 @@ AgentFuzz report
   - [metamorphic:idempotence] metamorphic: two identical calls returned different results: {'visits': 5} then {'visits': 6}
 ```
 
+The adapter has also been run against five real public servers (server-memory, server-sequential-thinking, server-filesystem, server-everything, mcp-server-calculator): 1,324 cases, with the full reports and an honest write-up of what the violations do and do not mean in [docs/proof-runs.md](docs/proof-runs.md). The headline result was a bug in AgentFuzz itself, not in a server: schemas that declare a union type (`"type": ["boolean", "string"]`) used to get a baseline value of the wrong type, so the server rejected the baseline and everything built on it. Fixed in v0.4.1.
+
 ## The CLI
 
 ```
@@ -185,8 +187,9 @@ print(report.render_text())
 - **Starter stage:** mutation engine, three built-in invariants, runner, structured report, tests including a fake tool with planted weaknesses the fuzzer catches.
 - **Stateful stage:** session API with shared state and full call traces, seeded multi-tool sequence generation, two trace invariants (read-only state purity, undeclared cross-tool data flow), schema-derived property oracles, and a two-tool fixture with a planted cross-call leak the trace invariant catches.
 - **CLI and metamorphic stage (v0.3.0):** the `agentfuzz` command (`fuzz` and `fuzz-session`, honest 0/1/2 exit codes, text or JSON reports), shipped demo fixtures and example schema/spec files, and metamorphic oracles (idempotence, repeat-call consistency, set-argument order insensitivity) wired into both runners.
-- **Live MCP stage (this release, v0.4.0):** the stdio MCP adapter (`agentfuzz.mcp`, CLI `fuzz-mcp`): handshake and paginated tool enumeration, the mutation engine over live `tools/call` requests, MCP-aware outcome classification (results checked, error results counted as rejections, protocol/transport failures recorded), and a fixture MCP server with planted weaknesses the adapter catches end to end.
-- **Next:** an SSE/HTTP transport for remote servers, a proof run against public MCP servers, and a PyPI release.
+- **Live MCP stage (v0.4.0):** the stdio MCP adapter (`agentfuzz.mcp`, CLI `fuzz-mcp`): handshake and paginated tool enumeration, the mutation engine over live `tools/call` requests, MCP-aware outcome classification (results checked, error results counted as rejections, protocol/transport failures recorded), and a fixture MCP server with planted weaknesses the adapter catches end to end.
+- **Proof run (v0.4.1):** the adapter run against five real public MCP servers (1,324 cases; reports and findings in `docs/proof-runs.md` and `examples/proof-runs/`). The runs surfaced and fixed a union-type bug in baseline generation, and recorded where the default checks do not fit a tool (plain-text answers, confirm-instead-of-echo outputs) alongside the server behaviour they did expose.
+- **Next:** an SSE/HTTP transport for remote servers, and a PyPI release.
 
 ## Licence
 
