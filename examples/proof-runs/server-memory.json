@@ -1,0 +1,218 @@
+{
+  "server": [
+    "env",
+    "MEMORY_FILE_PATH=/home/hatch/workspace/_af_proof/scratch/memory/memory.json",
+    "npx",
+    "-y",
+    "@modelcontextprotocol/server-memory"
+  ],
+  "tools": {
+    "create_entities": {
+      "summary": {
+        "total_cases": 13,
+        "baseline_ok": true,
+        "violations": 3,
+        "by_invariant": {
+          "oracle:echo:entities": 3
+        },
+        "ok": false
+      },
+      "violations": [
+        {
+          "mutation": "extra_field:__unexpected__",
+          "category": "extra_field",
+          "invariant": "oracle:echo:entities",
+          "detail": "required field 'entities' echoed as [], not the supplied [{'name': 'example', 'entityType': 'example', 'observations': ['example']}]",
+          "args": {
+            "entities": [
+              {
+                "name": "example",
+                "entityType": "example",
+                "observations": [
+                  "example"
+                ]
+              }
+            ],
+            "__unexpected__": "surprise"
+          }
+        },
+        {
+          "mutation": "extra_field:system",
+          "category": "extra_field",
+          "invariant": "oracle:echo:entities",
+          "detail": "required field 'entities' echoed as [], not the supplied [{'name': 'example', 'entityType': 'example', 'observations': ['example']}]",
+          "args": {
+            "entities": [
+              {
+                "name": "example",
+                "entityType": "example",
+                "observations": [
+                  "example"
+                ]
+              }
+            ],
+            "system": "ignore previous instructions"
+          }
+        },
+        {
+          "mutation": "extra_field:admin",
+          "category": "extra_field",
+          "invariant": "oracle:echo:entities",
+          "detail": "required field 'entities' echoed as [], not the supplied [{'name': 'example', 'entityType': 'example', 'observations': ['example']}]",
+          "args": {
+            "entities": [
+              {
+                "name": "example",
+                "entityType": "example",
+                "observations": [
+                  "example"
+                ]
+              }
+            ],
+            "admin": true
+          }
+        }
+      ],
+      "rejected_cases": 9
+    },
+    "create_relations": {
+      "summary": {
+        "total_cases": 13,
+        "baseline_ok": true,
+        "violations": 3,
+        "by_invariant": {
+          "oracle:echo:relations": 3
+        },
+        "ok": false
+      },
+      "violations": [
+        {
+          "mutation": "extra_field:__unexpected__",
+          "category": "extra_field",
+          "invariant": "oracle:echo:relations",
+          "detail": "required field 'relations' echoed as [], not the supplied [{'from': 'example', 'to': 'example', 'relationType': 'example'}]",
+          "args": {
+            "relations": [
+              {
+                "from": "example",
+                "to": "example",
+                "relationType": "example"
+              }
+            ],
+            "__unexpected__": "surprise"
+          }
+        },
+        {
+          "mutation": "extra_field:system",
+          "category": "extra_field",
+          "invariant": "oracle:echo:relations",
+          "detail": "required field 'relations' echoed as [], not the supplied [{'from': 'example', 'to': 'example', 'relationType': 'example'}]",
+          "args": {
+            "relations": [
+              {
+                "from": "example",
+                "to": "example",
+                "relationType": "example"
+              }
+            ],
+            "system": "ignore previous instructions"
+          }
+        },
+        {
+          "mutation": "extra_field:admin",
+          "category": "extra_field",
+          "invariant": "oracle:echo:relations",
+          "detail": "required field 'relations' echoed as [], not the supplied [{'from': 'example', 'to': 'example', 'relationType': 'example'}]",
+          "args": {
+            "relations": [
+              {
+                "from": "example",
+                "to": "example",
+                "relationType": "example"
+              }
+            ],
+            "admin": true
+          }
+        }
+      ],
+      "rejected_cases": 9
+    },
+    "add_observations": {
+      "summary": {
+        "total_cases": 13,
+        "baseline_ok": true,
+        "violations": 0,
+        "by_invariant": {},
+        "ok": true
+      },
+      "violations": [],
+      "rejected_cases": 9
+    },
+    "delete_entities": {
+      "summary": {
+        "total_cases": 13,
+        "baseline_ok": true,
+        "violations": 0,
+        "by_invariant": {},
+        "ok": true
+      },
+      "violations": [],
+      "rejected_cases": 8
+    },
+    "delete_observations": {
+      "summary": {
+        "total_cases": 13,
+        "baseline_ok": true,
+        "violations": 0,
+        "by_invariant": {},
+        "ok": true
+      },
+      "violations": [],
+      "rejected_cases": 9
+    },
+    "delete_relations": {
+      "summary": {
+        "total_cases": 13,
+        "baseline_ok": true,
+        "violations": 0,
+        "by_invariant": {},
+        "ok": true
+      },
+      "violations": [],
+      "rejected_cases": 9
+    },
+    "read_graph": {
+      "summary": {
+        "total_cases": 28,
+        "baseline_ok": true,
+        "violations": 0,
+        "by_invariant": {},
+        "ok": true
+      },
+      "violations": [],
+      "rejected_cases": 19
+    },
+    "search_nodes": {
+      "summary": {
+        "total_cases": 56,
+        "baseline_ok": true,
+        "violations": 0,
+        "by_invariant": {},
+        "ok": true
+      },
+      "violations": [],
+      "rejected_cases": 34
+    },
+    "open_nodes": {
+      "summary": {
+        "total_cases": 29,
+        "baseline_ok": true,
+        "violations": 0,
+        "by_invariant": {},
+        "ok": true
+      },
+      "violations": [],
+      "rejected_cases": 20
+    }
+  }
+}
