@@ -1,0 +1,194 @@
+{
+  "server": [
+    "npx",
+    "-y",
+    "@modelcontextprotocol/server-everything"
+  ],
+  "tools": {
+    "trigger-long-running-operation": {
+      "summary": {
+        "total_cases": 27,
+        "baseline_ok": true,
+        "violations": 17,
+        "by_invariant": {
+          "output_is_valid_json": 16,
+          "tool_call_failed": 1
+        },
+        "ok": false
+      },
+      "violations": [
+        {
+          "mutation": "baseline",
+          "category": "baseline",
+          "invariant": "output_is_valid_json",
+          "detail": "string output is not valid JSON",
+          "args": {
+            "duration": 10,
+            "steps": 5
+          }
+        },
+        {
+          "mutation": "type_flip:duration=int",
+          "category": "type_flip",
+          "invariant": "output_is_valid_json",
+          "detail": "string output is not valid JSON",
+          "args": {
+            "duration": 42,
+            "steps": 5
+          }
+        },
+        {
+          "mutation": "boundary_number:duration=0",
+          "category": "boundary_number",
+          "invariant": "output_is_valid_json",
+          "detail": "string output is not valid JSON",
+          "args": {
+            "duration": 0,
+            "steps": 5
+          }
+        },
+        {
+          "mutation": "boundary_number:duration=-1",
+          "category": "boundary_number",
+          "invariant": "output_is_valid_json",
+          "detail": "string output is not valid JSON",
+          "args": {
+            "duration": -1,
+            "steps": 5
+          }
+        },
+        {
+          "mutation": "boundary_number:duration=1",
+          "category": "boundary_number",
+          "invariant": "output_is_valid_json",
+          "detail": "string output is not valid JSON",
+          "args": {
+            "duration": 1,
+            "steps": 5
+          }
+        },
+        {
+          "mutation": "boundary_number:duration=2147483647",
+          "category": "boundary_number",
+          "invariant": "output_is_valid_json",
+          "detail": "string output is not valid JSON",
+          "args": {
+            "duration": 2147483647,
+            "steps": 5
+          }
+        },
+        {
+          "mutation": "boundary_number:duration=2147483648",
+          "category": "boundary_number",
+          "invariant": "output_is_valid_json",
+          "detail": "string output is not valid JSON",
+          "args": {
+            "duration": 2147483648,
+            "steps": 5
+          }
+        },
+        {
+          "mutation": "boundary_number:duration=-2147483648",
+          "category": "boundary_number",
+          "invariant": "output_is_valid_json",
+          "detail": "string output is not valid JSON",
+          "args": {
+            "duration": -2147483648,
+            "steps": 5
+          }
+        },
+        {
+          "mutation": "boundary_number:duration=9007199254740993",
+          "category": "boundary_number",
+          "invariant": "output_is_valid_json",
+          "detail": "string output is not valid JSON",
+          "args": {
+            "duration": 9007199254740993,
+            "steps": 5
+          }
+        },
+        {
+          "mutation": "boundary_number:duration=1e+308",
+          "category": "boundary_number",
+          "invariant": "output_is_valid_json",
+          "detail": "string output is not valid JSON",
+          "args": {
+            "duration": 1e+308,
+            "steps": 5
+          }
+        },
+        {
+          "mutation": "boundary_number:duration=-1e+308",
+          "category": "boundary_number",
+          "invariant": "output_is_valid_json",
+          "detail": "string output is not valid JSON",
+          "args": {
+            "duration": -1e+308,
+            "steps": 5
+          }
+        },
+        {
+          "mutation": "boundary_number:duration=0.30000000000000004",
+          "category": "boundary_number",
+          "invariant": "output_is_valid_json",
+          "detail": "string output is not valid JSON",
+          "args": {
+            "duration": 0.30000000000000004,
+            "steps": 5
+          }
+        },
+        {
+          "mutation": "type_flip:steps=int",
+          "category": "type_flip",
+          "invariant": "output_is_valid_json",
+          "detail": "string output is not valid JSON",
+          "args": {
+            "duration": 10,
+            "steps": 42
+          }
+        },
+        {
+          "mutation": "boundary_number:steps=0",
+          "category": "boundary_number",
+          "invariant": "output_is_valid_json",
+          "detail": "string output is not valid JSON",
+          "args": {
+            "duration": 10,
+            "steps": 0
+          }
+        },
+        {
+          "mutation": "boundary_number:steps=-1",
+          "category": "boundary_number",
+          "invariant": "output_is_valid_json",
+          "detail": "string output is not valid JSON",
+          "args": {
+            "duration": 10,
+            "steps": -1
+          }
+        },
+        {
+          "mutation": "boundary_number:steps=1",
+          "category": "boundary_number",
+          "invariant": "output_is_valid_json",
+          "detail": "string output is not valid JSON",
+          "args": {
+            "duration": 10,
+            "steps": 1
+          }
+        },
+        {
+          "mutation": "boundary_number:steps=2147483647",
+          "category": "boundary_number",
+          "invariant": "tool_call_failed",
+          "detail": "transport failure, run stopped: no response to 'tools/call' within 120s; transport state unknown, treating the server as hung",
+          "args": {
+            "duration": 10,
+            "steps": 2147483647
+          }
+        }
+      ],
+      "rejected_cases": 10
+    }
+  }
+}
